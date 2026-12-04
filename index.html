@@ -89,7 +89,19 @@ function renderDailySummary(){
  const dfields=[['deliveryCount','配送件数'],['kohaCount','個配件数'],['pairKohaCount','ペア個配件数'],['actualCount','実配件数'],['newCountListed','新規件数（作業表記載あり）'],['newCountUnlisted','新規件数（作業表記載なし）'],['teamCount','班件数'],['teamSheets','班配布枚数'],['supplyAmount','供給金額']];
  const stops=[['センター出発','depart','kmDepart'],['1件目到着','first','kmFirst'],['最終納品','last','kmLast'],['センター帰着','return','kmReturn']];
  document.getElementById('dailySummary').innerHTML=`<div class="summary">${stops.map(([label,timeKey,kmKey])=>{const rows=distances.length?distances.map(r=>{const t=r.times||{};const time=t[timeKey]||'—';const value=r[kmKey]!==''&&r[kmKey]!=null?Number(r[kmKey]).toLocaleString('ja-JP')+' km':'— km';return `<div class="stop-value"><strong>${escDaily(time)}</strong><span>${escDaily(value)}</span></div>`}).join(''):'<div class="stop-value"><strong>—</strong><span>— km</span></div>';return `<div class="metric stop-metric">${label}${rows}</div>`}).join('')}</div>`;
- document.getElementById('dailyDelivery').innerHTML=deliveries.length?`<div class="summary">${dfields.map(([k,label])=>`<div class="metric">${label}合計<strong>${total(deliveries,k).toLocaleString('ja-JP')}${k==='supplyAmount'?'円':''}</strong></div>`).join('')}<div class="metric">利用率<strong>${utilization(total(deliveries,'deliveryCount'),total(deliveries,'actualCount'))}</strong></div></div>`+deliveries.map(r=>`<div class="record"><div class="recordtop"><strong>配送実績</strong><small>${escDaily(r.date)}</small></div><div class="recordstats">${dfields.map(([k,label])=>`${label}：${k==='supplyAmount'?(Number(r[k])||0).toLocaleString('ja-JP')+'円':(Number(r[k])||0).toLocaleString('ja-JP')}`).join('　/　')}　/　利用率：${utilization(r.deliveryCount,r.actualCount)}</div></div>`).join(''):'<p class="note">この日付の配送実績はありません。</p>';
+ const selectedDate=new Date(date+'T00:00:00');
+ const isFriday=selectedDate.getDay()===5;
+ let weeklyBlock='';
+ if(isFriday){
+  const monday=new Date(selectedDate);
+  monday.setDate(monday.getDate()-4);
+  const mondayStr=[monday.getFullYear(),String(monday.getMonth()+1).padStart(2,'0'),String(monday.getDate()).padStart(2,'0')].join('-');
+  const weeklyRecords=(()=>{try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]').filter(r=>(r.date||'')>=mondayStr&&(r.date||'')<=date)}catch(e){return []}})();
+  const weeklyDelivery=total(weeklyRecords,'deliveryCount');
+  const weeklyActual=total(weeklyRecords,'actualCount');
+  weeklyBlock=`<div class="metric" style="grid-column:1/-1;font-weight:700;background:#eef3ff">週合計（月〜金）</div><div class="metric">週の配送件数<strong>${weeklyDelivery.toLocaleString('ja-JP')}件</strong></div><div class="metric">週の利用率<strong>${utilization(weeklyDelivery,weeklyActual)}</strong></div>`;
+ }
+ document.getElementById('dailyDelivery').innerHTML=deliveries.length?`<div class="summary">${dfields.map(([k,label])=>`<div class="metric">${label}合計<strong>${total(deliveries,k).toLocaleString('ja-JP')}${k==='supplyAmount'?'円':''}</strong></div>`).join('')}<div class="metric">利用率<strong>${utilization(total(deliveries,'deliveryCount'),total(deliveries,'actualCount'))}</strong></div>${weeklyBlock}</div>`+deliveries.map(r=>`<div class="record"><div class="recordtop"><strong>配送実績</strong><small>${escDaily(r.date)}</small></div><div class="recordstats">${dfields.map(([k,label])=>`${label}：${k==='supplyAmount'?(Number(r[k])||0).toLocaleString('ja-JP')+'円':(Number(r[k])||0).toLocaleString('ja-JP')}`).join('　/　')}　/　利用率：${utilization(r.deliveryCount,r.actualCount)}</div></div>`).join(''):'<p class="note">この日付の配送実績はありません。</p>'+weeklyBlock;
 }
 document.getElementById('summaryDate').value=localDate();document.getElementById('summaryDate').addEventListener('change',renderDailySummary);
 window.addEventListener('storage',function(e){if(e.key==='truckDistanceTimeRecords'||e.key===STORAGE_KEY)renderDailySummary()});
